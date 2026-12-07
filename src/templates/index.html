@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Telemetria · Sistemas Distribuídos UFPI</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        /* ---- THEMES ---- */
+        [data-theme="dark"] {
+            --bg: #0a0a0b;
+            --surface: #141416;
+            --surface-2: #1c1c20;
+            --border: #27272a;
+            --border-light: #3f3f46;
+            --text: #fafafa;
+            --text-muted: #a1a1aa;
+            --text-dim: #71717a;
+            --cyan: #06b6d4;
+            --cyan-soft: rgba(6, 182, 212, 0.1);
+            --violet: #8b5cf6;
+            --violet-soft: rgba(139, 92, 246, 0.1);
+            --green: #10b981;
+            --green-soft: rgba(16, 185, 129, 0.1);
+            --red: #ef4444;
+            --red-soft: rgba(239, 68, 68, 0.08);
+            --amber: #f59e0b;
+            --amber-soft: rgba(245, 158, 11, 0.1);
+            --header-bg: rgba(10, 10, 11, 0.85);
+            --input-bg: #0a0a0b;
+            --btn-text-on-color: #000;
+            --btn-text-on-violet: #fff;
+        }
+
+        [data-theme="light"] {
+            --bg: #f8f9fa;
+            --surface: #ffffff;
+            --surface-2: #f1f3f5;
+            --border: #dee2e6;
+            --border-light: #ced4da;
+            --text: #1a1a1a;
+            --text-muted: #495057;
+            --text-dim: #868e96;
+            --cyan: #0891b2;
+            --cyan-soft: rgba(8, 145, 178, 0.08);
+            --violet: #7c3aed;
+            --violet-soft: rgba(124, 58, 237, 0.08);
+            --green: #059669;
+            --green-soft: rgba(5, 150, 105, 0.08);
+            --red: #dc2626;
+            --red-soft: rgba(220, 38, 38, 0.06);
+            --amber: #d97706;
+            --amber-soft: rgba(217, 119, 6, 0.08);
+            --header-bg: rgba(248, 249, 250, 0.88);
+            --input-bg: #f1f3f5;
+            --btn-text-on-color: #fff;
+            --btn-text-on-violet: #fff;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.5;
+            transition: background 0.25s, color 0.25s;
+        }
+
+        /* ---- HEADER ---- */
+        .header {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background: var(--header-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--border);
+            padding: 14px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-left .logo {
+            width: 32px; height: 32px;
+            background: linear-gradient(135deg, var(--cyan), var(--violet));
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+        }
+
+        .header-left h1 {
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+        }
+        .header-left h1 span { color: var(--text-dim); font-weight: 400; }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .chip {
+            font-size: 12px;
+            font-weight: 500;
+            padding: 4px 10px;
+            border-radius: 20px;
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .chip .dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--text-dim);
+        }
+        .chip .dot.online { background: var(--green); box-shadow: 0 0 6px var(--green); }
+        .chip .dot.offline { background: var(--red); }
+
+        .chip.role {
+            text-transform: uppercase;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+        }
+        .chip.role-produtor { color: var(--cyan); border-color: rgba(6,182,212,0.3); }
+        .chip.role-consumidor { color: var(--violet); border-color: rgba(139,92,246,0.3); }
+        .chip.role-todos { color: var(--green); border-color: rgba(16,185,129,0.3); }
+        .chip.role-monitor { color: var(--amber); border-color: rgba(245,158,11,0.3); }
+
+        /* Theme toggle */
+        .theme-toggle {
+            width: 34px; height: 34px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface-2);
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            transition: all 0.2s;
+        }
+        .theme-toggle:hover { border-color: var(--border-light); color: var(--text); }
+
+        /* ---- CONTAINER ---- */
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 24px 20px 40px;
+        }
+
+        /* ---- STATS ---- */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 24px;
+        }
+        @media (max-width: 640px) { .stats { grid-template-columns: 1fr; } }
+
+        .stat {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            transition: background 0.25s, border-color 0.25s;
+        }
+
+        .stat .label {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        .stat .value {
+            font-size: 32px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.03em;
+        }
+
+        .stat.enviadas .value { color: var(--cyan); }
+        .stat.recebidas .value { color: var(--violet); }
+
+        .stat.status .value {
+            font-size: 13px;
+            font-weight: 500;
+            display: flex;
+            gap: 16px;
+            margin-top: 6px;
+        }
+
+        .status-item { display: flex; align-items: center; gap: 6px; }
+
+        .status-dot {
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: var(--border-light);
+            transition: all 0.3s;
+        }
+        .status-dot.ativo { background: var(--green); box-shadow: 0 0 8px rgba(16,185,129,0.5); }
+
+        /* ---- CONTROLES ---- */
+        .controls-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn {
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 600;
+            padding: 8px 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            background: var(--surface);
+            color: var(--text);
+        }
+        .btn:hover:not(:disabled) { background: var(--surface-2); border-color: var(--border-light); }
+        .btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .btn.primary-cyan  { background: var(--cyan); color: var(--btn-text-on-color); border-color: var(--cyan); }
+        .btn.primary-cyan:hover:not(:disabled) { filter: brightness(0.9); }
+
+        .btn.primary-violet { background: var(--violet); color: var(--btn-text-on-violet); border-color: var(--violet); }
+        .btn.primary-violet:hover:not(:disabled) { filter: brightness(0.9); }
+
+        .btn.danger { color: var(--red); border-color: rgba(239,68,68,0.3); }
+        .btn.danger:hover:not(:disabled) { background: var(--red-soft); }
+
+        .separator { width: 1px; height: 24px; background: var(--border); margin: 0 4px; }
+
+        /* ---- MANUAL SEND ---- */
+        .manual-bar {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+            transition: background 0.25s, border-color 0.25s;
+        }
+
+        .manual-bar select, .manual-bar input {
+            font-family: inherit;
+            font-size: 13px;
+            background: var(--input-bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text);
+            padding: 7px 10px;
+            outline: none;
+            transition: border-color 0.15s, background 0.25s;
+        }
+        .manual-bar select:focus, .manual-bar input:focus { border-color: var(--border-light); }
+
+        .manual-bar .btn { background: var(--green); color: #fff; border-color: var(--green); font-size: 12px; }
+        .manual-bar .btn:hover { filter: brightness(0.9); }
+
+        .manual-bar .manual-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--text-dim);
+            margin-right: 4px;
+        }
+
+        /* ---- FEEDS ---- */
+        .feeds {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        @media (max-width: 768px) { .feeds { grid-template-columns: 1fr; } }
+
+        .feed {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: background 0.25s, border-color 0.25s;
+        }
+
+        .feed-head {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+        }
+
+        .feed-head .feed-icon {
+            width: 18px; height: 18px;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+        }
+        .feed-enviadas .feed-icon { background: var(--cyan-soft); color: var(--cyan); }
+        .feed-recebidas .feed-icon { background: var(--violet-soft); color: var(--violet); }
+
+        .feed-body {
+            height: 380px;
+            overflow-y: auto;
+            padding: 6px;
+        }
+        .feed-body::-webkit-scrollbar { width: 4px; }
+        .feed-body::-webkit-scrollbar-track { background: transparent; }
+        .feed-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+        .msg {
+            padding: 8px 12px;
+            margin: 3px 0;
+            border-radius: 7px;
+            font-size: 12.5px;
+            font-family: 'JetBrains Mono', monospace;
+            animation: slideIn 0.25s ease;
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .msg.temp { background: var(--cyan-soft); border-left: 2px solid var(--cyan); }
+        .msg.alert { background: var(--red-soft); border-left: 2px solid var(--red); }
+
+        .msg .time { color: var(--text-dim); font-size: 11px; min-width: 56px; }
+        .msg .sensor { color: var(--amber); font-weight: 500; }
+        .msg .val { color: var(--green); font-weight: 600; }
+        .msg .alert-text { color: var(--red); }
+        .msg .origin { color: var(--text-dim); font-size: 11px; font-style: italic; margin-left: auto; }
+
+        .sev {
+            font-size: 9px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 3px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .sev-baixa  { background: var(--amber-soft); color: var(--amber); }
+        .sev-media  { background: rgba(249,115,22,0.12); color: #f97316; }
+        .sev-alta   { background: rgba(239,68,68,0.12); color: var(--red); }
+        .sev-critica { background: rgba(220,38,38,0.18); color: #fca5a5; animation: pulse 1.5s ease infinite; }
+        [data-theme="light"] .sev-critica { color: #dc2626; }
+
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        /* ---- LOG ---- */
+        .log-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            transition: background 0.25s, border-color 0.25s;
+        }
+
+        .log-panel .log-head {
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        .log-body {
+            height: 100px;
+            overflow-y: auto;
+            padding: 6px 10px;
+        }
+        .log-body::-webkit-scrollbar { width: 4px; }
+        .log-body::-webkit-scrollbar-track { background: transparent; }
+        .log-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+        .log-line {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            padding: 2px 0;
+            color: var(--text-dim);
+        }
+        .log-line.sucesso { color: var(--green); }
+        .log-line.erro    { color: var(--red); }
+        .log-line.aviso   { color: var(--amber); }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <div class="logo">📡</div>
+            <h1>Telemetria <span>· Sensores</span></h1>
+        </div>
+        <div class="header-right">
+            <div class="chip role role-{{ role }}">{{ role }}</div>
+            <div class="chip">{{ nome }}</div>
+            <div class="chip">
+                <span class="dot" id="statusDot"></span>
+                <span id="hostDisplay">{{ host }}</span>
+            </div>
+            <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()" title="Alternar tema">🌙</button>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="stats">
+            <div class="stat enviadas">
+                <div class="label">Enviadas</div>
+                <div class="value" id="contEnviadas">0</div>
+            </div>
+            <div class="stat recebidas">
+                <div class="label">Recebidas</div>
+                <div class="value" id="contRecebidas">0</div>
+            </div>
+            <div class="stat status">
+                <div class="label">Status</div>
+                <div class="value">
+                    <div class="status-item">
+                        <span class="status-dot" id="dotProd"></span>
+                        <span id="statusProdutor">Parado</span>
+                    </div>
+                    <div class="status-item">
+                        <span class="status-dot" id="dotCons"></span>
+                        <span id="statusConsumidor">Parado</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls-row" id="controles">
+            <button class="btn primary-cyan" id="btnIniciarProd" onclick="iniciarProdutor()">▶ Produtor</button>
+            <button class="btn danger" id="btnPararProd" onclick="pararProdutor()" disabled>■ Parar</button>
+            <div class="separator"></div>
+            <button class="btn primary-violet" id="btnIniciarCons" onclick="iniciarConsumidor()">▶ Consumidor</button>
+            <button class="btn danger" id="btnPararCons" onclick="pararConsumidor()" disabled>■ Parar</button>
+        </div>
+
+        <div class="manual-bar" id="manualSend">
+            <span class="manual-label">Manual</span>
+            <select id="tipoManual">
+                <option value="temperatura">Temperatura</option>
+                <option value="alerta">Alerta</option>
+            </select>
+            <input type="text" id="sensorManual" placeholder="Sensor ID" value="MANUAL-01" size="10">
+            <input type="number" id="valorManual" placeholder="Valor" value="25" step="0.1" size="6">
+            <button class="btn" onclick="enviarManual()">Enviar</button>
+        </div>
+
+        <div class="feeds">
+            <div class="feed feed-enviadas">
+                <div class="feed-head">
+                    <span class="feed-icon">↑</span> Enviadas
+                </div>
+                <div class="feed-body" id="feedEnviadas"></div>
+            </div>
+            <div class="feed feed-recebidas">
+                <div class="feed-head">
+                    <span class="feed-icon">↓</span> Recebidas
+                </div>
+                <div class="feed-body" id="feedRecebidas"></div>
+            </div>
+        </div>
+
+        <div class="log-panel">
+            <div class="log-head">Log do sistema</div>
+            <div class="log-body" id="logBody"></div>
+        </div>
+    </div>
+
+    <script>
+        const socket = io();
+        const role = "{{ role }}";
+
+        // ---- THEME ----
+        function toggleTheme() {
+            var html = document.documentElement;
+            var current = html.getAttribute("data-theme");
+            var next = current === "dark" ? "light" : "dark";
+            html.setAttribute("data-theme", next);
+            document.getElementById("themeBtn").textContent = next === "dark" ? "🌙" : "☀️";
+            localStorage.setItem("theme", next);
+        }
+
+        (function() {
+            var saved = localStorage.getItem("theme");
+            if (saved) {
+                document.documentElement.setAttribute("data-theme", saved);
+                document.addEventListener("DOMContentLoaded", function() {
+                    document.getElementById("themeBtn").textContent = saved === "dark" ? "🌙" : "☀️";
+                });
+            }
+        })();
+
+        document.addEventListener("DOMContentLoaded", function() {
+            if (role === "consumidor") {
+                document.getElementById("btnIniciarProd").style.display = "none";
+                document.getElementById("btnPararProd").style.display = "none";
+                document.getElementById("manualSend").style.display = "none";
+            } else if (role === "produtor") {
+                document.getElementById("btnIniciarCons").style.display = "none";
+                document.getElementById("btnPararCons").style.display = "none";
+            } else if (role === "monitor") {
+                document.getElementById("controles").style.display = "none";
+                document.getElementById("manualSend").style.display = "none";
+            }
+        });
+
+        socket.on("connect", function() {
+            document.getElementById("statusDot").className = "dot online";
+            addLog("Conectado ao dashboard", "sucesso");
+        });
+
+        socket.on("disconnect", function() {
+            document.getElementById("statusDot").className = "dot offline";
+            addLog("Desconectado do dashboard", "erro");
+        });
+
+        socket.on("estado", function(data) {
+            document.getElementById("contEnviadas").textContent = data.enviadas;
+            document.getElementById("contRecebidas").textContent = data.recebidas;
+            updateStatus(data.produzindo, data.consumindo);
+            data.historico.forEach(function(entry) { renderMensagem(entry); });
+        });
+
+        socket.on("nova_mensagem", function(entry) { renderMensagem(entry); });
+
+        socket.on("contadores", function(data) {
+            document.getElementById("contEnviadas").textContent = data.enviadas;
+            document.getElementById("contRecebidas").textContent = data.recebidas;
+        });
+
+        socket.on("log", function(data) {
+            addLog(data.texto, data.tipo);
+            if (data.texto.includes("Produtor iniciado")) updateStatus(true, null);
+            if (data.texto.includes("Produtor parado") || data.texto.includes("Produtor desconectado")) updateStatus(false, null);
+            if (data.texto.includes("Consumidor iniciado")) updateStatus(null, true);
+            if (data.texto.includes("Consumidor parado") || data.texto.includes("Consumidor desconectado")) updateStatus(null, false);
+        });
+
+        function iniciarProdutor() {
+            socket.emit("iniciar_produtor");
+            document.getElementById("btnIniciarProd").disabled = true;
+            document.getElementById("btnPararProd").disabled = false;
+        }
+        function pararProdutor() {
+            socket.emit("parar_produtor");
+            document.getElementById("btnIniciarProd").disabled = false;
+            document.getElementById("btnPararProd").disabled = true;
+        }
+        function iniciarConsumidor() {
+            socket.emit("iniciar_consumidor");
+            document.getElementById("btnIniciarCons").disabled = true;
+            document.getElementById("btnPararCons").disabled = false;
+        }
+        function pararConsumidor() {
+            socket.emit("parar_consumidor");
+            document.getElementById("btnIniciarCons").disabled = false;
+            document.getElementById("btnPararCons").disabled = true;
+        }
+        function enviarManual() {
+            socket.emit("enviar_mensagem_manual", {
+                tipo: document.getElementById("tipoManual").value,
+                sensor_id: document.getElementById("sensorManual").value,
+                valor: document.getElementById("valorManual").value,
+            });
+        }
+
+        function updateStatus(prod, cons) {
+            if (prod !== null) {
+                document.getElementById("statusProdutor").textContent = prod ? "Produzindo" : "Parado";
+                document.getElementById("dotProd").className = prod ? "status-dot ativo" : "status-dot";
+            }
+            if (cons !== null) {
+                document.getElementById("statusConsumidor").textContent = cons ? "Consumindo" : "Parado";
+                document.getElementById("dotCons").className = cons ? "status-dot ativo" : "status-dot";
+            }
+        }
+
+        function renderMensagem(entry) {
+            var msg = entry.mensagem;
+            var html = "";
+            if (msg.tipo === "temperatura") {
+                html = '<div class="msg temp">' +
+                    '<span class="time">' + entry.hora + '</span>' +
+                    '<span class="sensor">' + msg.sensor_id + '</span>' +
+                    '<span class="val">' + msg.valor + '°' + msg.unidade + '</span>';
+                if (msg.origem) html += '<span class="origin">' + msg.origem + '</span>';
+                html += '</div>';
+            } else {
+                var sc = "sev-" + (msg.severidade || "media");
+                html = '<div class="msg alert">' +
+                    '<span class="time">' + entry.hora + '</span>' +
+                    '<span class="sensor">' + msg.sensor_id + '</span>' +
+                    '<span class="alert-text">' + (msg.mensagem || msg.codigo || "") + '</span>' +
+                    '<span class="sev ' + sc + '">' + (msg.severidade || "").toUpperCase() + '</span>';
+                if (msg.origem) html += '<span class="origin">' + msg.origem + '</span>';
+                html += '</div>';
+            }
+            var feedId = entry.direcao === "enviada" ? "feedEnviadas" : "feedRecebidas";
+            var feed = document.getElementById(feedId);
+            feed.insertAdjacentHTML("afterbegin", html);
+            while (feed.children.length > 50) feed.removeChild(feed.lastChild);
+        }
+
+        function addLog(texto, tipo) {
+            var log = document.getElementById("logBody");
+            var hora = new Date().toLocaleTimeString("pt-BR");
+            log.insertAdjacentHTML("afterbegin",
+                '<div class="log-line ' + (tipo || "") + '">' + hora + '  ' + texto + '</div>');
+            while (log.children.length > 30) log.removeChild(log.lastChild);
+        }
+    </script>
+</body>
+</html>
